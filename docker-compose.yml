@@ -5,6 +5,7 @@
 # Deploy en Dokploy.
 #
 #   https://shortdi.link/<código>  -> enlaces cortos (Shlink)
+#   https://qrtrack.digitalicon.com.co/<código> -> enlaces cortos (2.º dominio)
 #   https://app.shortdi.link       -> panel (shlink-web-client) con basicAuth
 #
 # Secretos: en la pestaña Environment de Dokploy (ver .env.example), nunca
@@ -21,6 +22,9 @@ services:
     environment:
       DEFAULT_DOMAIN: shortdi.link
       IS_HTTPS_ENABLED: "true"
+      # Permite "/" en el código: los QR impresos del antiguo QR-Track usan
+      # qrtrack.digitalicon.com.co/p/<código>. No quitar.
+      MULTI_SEGMENT_SLUGS_ENABLED: "true"
       DB_DRIVER: postgres
       DB_HOST: db
       DB_NAME: shlink
@@ -49,7 +53,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=dokploy-network
-      - traefik.http.routers.shlink-http.rule=Host(`shortdi.link`) || Host(`www.shortdi.link`)
+      - traefik.http.routers.shlink-http.rule=Host(`shortdi.link`) || Host(`www.shortdi.link`) || Host(`qrtrack.digitalicon.com.co`)
       - traefik.http.routers.shlink-http.entrypoints=web
       - traefik.http.routers.shlink-http.middlewares=redirect-to-https@file
       - traefik.http.routers.shlink.rule=Host(`shortdi.link`)
@@ -57,6 +61,11 @@ services:
       - traefik.http.routers.shlink.tls.certresolver=letsencrypt
       - traefik.http.routers.shlink.service=shlink
       - traefik.http.services.shlink.loadbalancer.server.port=8080
+      # Segundo dominio de enlaces (router propio: certificado aparte)
+      - traefik.http.routers.shlink-qrtrack.rule=Host(`qrtrack.digitalicon.com.co`)
+      - traefik.http.routers.shlink-qrtrack.entrypoints=websecure
+      - traefik.http.routers.shlink-qrtrack.tls.certresolver=letsencrypt
+      - traefik.http.routers.shlink-qrtrack.service=shlink
       # www.shortdi.link/<código> -> shortdi.link/<código> (CNAME www de la zona)
       - traefik.http.middlewares.shlink-www.redirectregex.regex=^https://www\.shortdi\.link/(.*)
       - traefik.http.middlewares.shlink-www.redirectregex.replacement=https://shortdi.link/$${1}
